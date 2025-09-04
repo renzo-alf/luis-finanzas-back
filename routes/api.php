@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CuentaController;
+use App\Http\Controllers\GastoController;
 use App\Http\Controllers\IngresoController;
 use App\Http\Middleware\IsAdmin;
 use App\Http\Middleware\IsCustomer;
@@ -40,5 +41,10 @@ Route::middleware([IsUserAuth::class])->group(function () {
         Route::post('/ingresos', [IngresoController::class, 'create']);
         Route::post('/ingresos/{id}', [IngresoController::class, 'update']);
         Route::get('/ingresos', [IngresoController::class, 'getAll']);
+
+        // Gastos
+        Route::post('/gastos', [GastoController::class, 'create']);
+        Route::post('/gastos/{id}', [GastoController::class, 'update']);
+        Route::get('/gastos', [GastoController::class, 'getAll']);
     });
 });
