@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ingreso;
+use App\Utils\UtilFile;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
@@ -44,7 +45,8 @@ class IngresoController extends Controller
         $imgsPath = [];
         if ($request->hasFile('archivos')) {
             foreach ($request->file('archivos') as $archivo) {
-                $imgsPath[] = $this->guardarImagen($archivo);
+                // $imgsPath[] = $this->guardarImagen($archivo);
+                $imgsPath[] = UtilFile::guardar('ingresos', $archivo);
             }
         }
 
@@ -126,7 +128,8 @@ class IngresoController extends Controller
             $imgsPath = [];
             if ($request->hasFile('archivos')) {
                 foreach ($request->file('archivos') as $archivo) {
-                    $imgsPath[] = $this->guardarImagen($archivo);
+                    // $imgsPath[] = $this->guardarImagen($archivo);
+                    $imgsPath[] = UtilFile::guardar('ingresos', $archivo);
                 }
             }
 
@@ -140,7 +143,7 @@ class IngresoController extends Controller
                     $ingreso_img = $ingreso->ingresosImagenes->firstWhere('id', $delete_img);
 
                     if ($ingreso_img) {
-                        $this->eliminarImagen($ingreso_img->img_path);
+                        UtilFile::eliminar($ingreso_img->img_path);
                         $ingreso_img->delete();
                     }
                 }
@@ -185,39 +188,5 @@ class IngresoController extends Controller
             'message' => 'Lista de ingresos obtenida con éxito.',
             'lista' => $ingresos
         ], 200);
-    }
-
-    /*
-     * Función para guardar imagen en storage/public/ingresos
-     */
-    private function guardarImagen($file)
-    {
-        // genera un nombre único con timestamp
-        $filename = time() . '_' . $file->getClientOriginalName();
-
-        // guarda en storage/app/public/ingresos
-        $path = $file->storeAs('ingresos', $filename, 'public');
-
-        // retorna la ruta accesible
-        return 'storage/' . $path;
-    }
-
-    /*
-    * Función para eliminar archivo en storage/public/ingresos
-    */
-    private function eliminarImagen($path)
-    {
-        // $path debe ser algo como "storage/ingresos/archivo.png"
-        // o como lo guardaste en la BD.
-
-        // Quitamos el "storage/" porque Storage trabaja desde "app/public"
-        $relativePath = str_replace('storage/', '', $path);
-
-        if (Storage::disk('public')->exists($relativePath)) {
-            Storage::disk('public')->delete($relativePath);
-            return true;
-        }
-
-        return false;
     }
 }

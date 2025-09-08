@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Gasto;
+use App\Utils\UtilFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -46,7 +47,7 @@ class GastoController extends Controller
         $imgsPath = [];
         if ($request->hasFile('archivos')) {
             foreach ($request->file('archivos') as $archivo) {
-                $imgsPath[] = $this->guardarImagen($archivo);
+                $imgsPath[] = UtilFile::guardar('gastos', $archivo);
             }
         }
 
@@ -145,7 +146,7 @@ class GastoController extends Controller
                 $imgsPath = [];
                 if ($request->hasFile('archivos')) {
                     foreach ($request->file('archivos') as $archivo) {
-                        $imgsPath[] = $this->guardarImagen($archivo);
+                        $imgsPath[] = UtilFile::guardar('gastos', $archivo);
                     }
                 }
 
@@ -159,7 +160,7 @@ class GastoController extends Controller
                         $ingreso_img = $gasto->gastosImagenes->firstWhere('id', $delete_img);
 
                         if ($ingreso_img) {
-                            $this->eliminarImagen($ingreso_img->img_path);
+                            UtilFile::eliminar($ingreso_img->img_path);
                             $ingreso_img->delete();
                         }
                     }
@@ -210,41 +211,5 @@ class GastoController extends Controller
             'message' => 'Lista de gastos obtenida con éxito.',
             'lista' => $ingresos
         ], 200);
-    }
-
-
-
-    /*
-     * Función para guardar imagen en storage/public/gastos
-     */
-    private function guardarImagen($file)
-    {
-        // genera un nombre único con timestamp
-        $filename = time() . '_' . $file->getClientOriginalName();
-
-        // guarda en storage/app/public/ingresos
-        $path = $file->storeAs('gastos', $filename, 'public');
-
-        // retorna la ruta accesible
-        return 'storage/' . $path;
-    }
-
-    /*
-    * Función para eliminar archivo en storage/public/ingresos
-    */
-    private function eliminarImagen($path)
-    {
-        // $path debe ser algo como "storage/ingresos/archivo.png"
-        // o como lo guardaste en la BD.
-
-        // Quitamos el "storage/" porque Storage trabaja desde "app/public"
-        $relativePath = str_replace('storage/', '', $path);
-
-        if (Storage::disk('public')->exists($relativePath)) {
-            Storage::disk('public')->delete($relativePath);
-            return true;
-        }
-
-        return false;
     }
 }
