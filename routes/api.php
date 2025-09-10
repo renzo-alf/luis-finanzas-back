@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CuentaController;
+use App\Http\Controllers\DesembolsoController;
+use App\Http\Controllers\DesembolsoPagoController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\IngresoController;
 use App\Http\Middleware\IsAdmin;
@@ -46,5 +48,16 @@ Route::middleware([IsUserAuth::class])->group(function () {
         Route::post('/gastos', [GastoController::class, 'create']);
         Route::post('/gastos/{id}', [GastoController::class, 'update']);
         Route::get('/gastos', [GastoController::class, 'getAll']);
+
+        // Desembolsos
+        Route::post('/desembolsos', [DesembolsoController::class, 'create']);
+        Route::post('/desembolsos/pagos', [DesembolsoPagoController::class, 'create']); // Pagos
+        Route::post('/desembolsos/{id}', [DesembolsoController::class, 'update']);
+        Route::post('/desembolsos/{id}/change-state', [DesembolsoController::class, 'changeState']);
+
+        // Pagos Desembolsos
+        Route::post('/desembolsos/pagos/{id}', [DesembolsoPagoController::class, 'update']); // Pagos
+        Route::delete('/desembolsos/pagos/{id}', [DesembolsoPagoController::class, 'delete']); // Pagos')
+
     });
 });

@@ -25,4 +25,16 @@ class Cuenta extends Model
             ->withPivot(['id', 'owner'])
             ->withTimestamps();
     }
+
+    public function desembolsos()
+    {
+        return $this->belongsToMany(Desembolso::class, 'cuenta_desembolsos', 'cuenta_id', 'desembolso_id')
+            ->withPivot(['id', 'monto']) // incluir campos extra
+            ->withTimestamps();
+    }
+
+    public function cuentaDesembolsos()
+    {
+        return $this->hasMany(CuentaDesembolso::class, 'cuenta_id');
+    }
 }

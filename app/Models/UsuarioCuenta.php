@@ -32,4 +32,9 @@ class UsuarioCuenta extends Model
     {
         return $this->hasMany(Ingreso::class, 'user_cuenta_id');
     }
+
+    public function gastos()
+    {
+        return $this->hasMany(Gasto::class, 'user_cuenta_id');
+    }
 }

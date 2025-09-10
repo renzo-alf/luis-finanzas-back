@@ -79,6 +79,7 @@ class GastoController extends Controller
             'categoria'         => 'required|string|max:100',
             'costo_fijo'        => 'nullable|boolean',
             'descripcion'       => 'nullable|string',
+
             'archivos'          => 'nullable|array',
             'archivos.*'        => 'file|mimes:doc,docx,xls,xlsx,ppt,pptx,pdf,jpg,jpeg,png',
             'archivos_delete'   => 'nullable|array',
@@ -143,15 +144,9 @@ class GastoController extends Controller
                 ]);
 
                 // Guardar archivos
-                $imgsPath = [];
-                if ($request->hasFile('archivos')) {
-                    foreach ($request->file('archivos') as $archivo) {
-                        $imgsPath[] = UtilFile::guardar('gastos', $archivo);
-                    }
-                }
-
-                foreach ($imgsPath as $ruta) {
-                    $gasto->gastosImagenes()->create(['img_path' => $ruta]);
+                foreach ($request->archivos ?? [] as $archivo) {
+                    $path = UtilFile::guardar('gastos', $archivo);
+                    $gasto->gastosImagenes()->create(['img_path' => $path]);
                 }
 
                 // Eliminar imagenes
