@@ -10,19 +10,25 @@ class Ingreso extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_cuenta_id',
         'fecha_ingreso',
         'monto',
         'categoria',
         'descripcion'
     ];
 
-    public function usuarioCuenta()
+    public function cuentas()
     {
-        return $this->belongsTo(UsuarioCuenta::class, 'user_cuenta_id');
+        return $this->belongsToMany(Cuenta::class, 'cuenta_ingresos', 'ingreso_id', 'cuenta_id')
+            ->withPivot(['id', 'monto']) // incluir campos extra
+            ->withTimestamps();
     }
 
-    public function ingresosImagenes()
+    public function ingresoCuentas()
+    {
+        return $this->hasMany(CuentaIngreso::class, 'ingreso_id');
+    }
+
+    public function ingresoImagenes()
     {
         return $this->hasMany(IngresosImagenes::class, 'ingreso_id');
     }

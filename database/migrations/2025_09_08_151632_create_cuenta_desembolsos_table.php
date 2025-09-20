@@ -17,7 +17,6 @@ return new class extends Migration
             $table->foreignId('desembolso_id')->constrained('desembolsos')->onDelete('cascade');
 
             $table->decimal('monto', 18, 2)->default(0.00);
-            $table->decimal('monto_final', 18, 2)->nullable();
 
             $table->timestamps();
         });

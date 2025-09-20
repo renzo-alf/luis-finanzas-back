@@ -2,8 +2,9 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CuentaController;
+use App\Http\Controllers\CuentaDesembolsoPagoController;
 use App\Http\Controllers\DesembolsoController;
-use App\Http\Controllers\DesembolsoPagoController;
+use App\Http\Controllers\EtiquetaController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\IngresoController;
 use App\Http\Middleware\IsAdmin;
@@ -33,6 +34,12 @@ Route::middleware([IsUserAuth::class])->group(function () {
     // Customer routes
     Route::middleware([IsCustomer::class])->group(function () {
 
+        // Etiquetas
+        Route::post('/etiquetas', [EtiquetaController::class, 'create']);
+        Route::put('/etiquetas/{id}', [EtiquetaController::class, 'update']);
+        Route::delete('/etiquetas/{id}', [EtiquetaController::class, 'delete']);
+        Route::get('/etiquetas', [EtiquetaController::class, 'getAll']);
+
         // Cuentas
         Route::post('/cuentas', [CuentaController::class, 'create']);
         Route::put('/cuentas/{id}', [CuentaController::class, 'update']);
@@ -51,13 +58,15 @@ Route::middleware([IsUserAuth::class])->group(function () {
 
         // Desembolsos
         Route::post('/desembolsos', [DesembolsoController::class, 'create']);
-        Route::post('/desembolsos/pagos', [DesembolsoPagoController::class, 'create']); // Pagos
+        Route::post('/desembolsos/pagos', [CuentaDesembolsoPagoController::class, 'create']); // Pagos
         Route::post('/desembolsos/{id}', [DesembolsoController::class, 'update']);
-        Route::post('/desembolsos/{id}/change-state', [DesembolsoController::class, 'changeState']);
+        Route::put('/desembolsos/{id}/change-state', [DesembolsoController::class, 'changeState']);
+        Route::get('/desembolsos', [DesembolsoController::class, 'getAll']);
+        Route::get('/desembolsos/{id}', [DesembolsoController::class, 'getById']);
 
         // Pagos Desembolsos
-        Route::post('/desembolsos/pagos/{id}', [DesembolsoPagoController::class, 'update']); // Pagos
-        Route::delete('/desembolsos/pagos/{id}', [DesembolsoPagoController::class, 'delete']); // Pagos')
+        Route::post('/desembolsos/pagos/{id}', [CuentaDesembolsoPagoController::class, 'update']); // Pagos
+        Route::delete('/desembolsos/pagos/{id}', [CuentaDesembolsoPagoController::class, 'delete']); // Pagos')
 
     });
 });

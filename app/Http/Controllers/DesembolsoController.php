@@ -35,8 +35,8 @@ class DesembolsoController extends Controller
             return response()->json(['message' => $validator->errors()->first(), 'error' => $validator->errors()], 422);
         }
 
-        if (array_sum(array_column($request->cuentas, 'monto')) != $request->monto) {
-            return response()->json(['message' => 'El monto ' . ($request->tipo == 'prestamo' ? 'del prestamo' : 'de la inversión') . ' no coincide con el monto total de las cuentas.']);
+        if (!DecimalUtil::iguales(DecimalUtil::sumarLista(array_column($request->cuentas, 'monto')), $request->monto)) {
+            return response()->json(['message' => 'El monto ' . ($request->tipo == 'prestamo' ? 'del prestamo' : 'de la inversión') . ' no coincide con el monto total de las cuentas.'], 409);
         }
 
         $user = JWTAuth::user();
@@ -53,7 +53,7 @@ class DesembolsoController extends Controller
             if ($primeraMoneda == '') {
                 $primeraMoneda = $cuenta->moneda;
             } else if ($primeraMoneda != $cuenta->moneda) {
-                return response()->json(['Todas las cuentas deben ser de la misma moneda.'], 409);
+                return response()->json(['message' => 'Todas las cuentas deben ser de la misma moneda.'], 409);
             }
 
             $cuentasUsar[] = ['cuenta' => $cuenta, 'desembolsar' => $cuentaRequest['monto']];
@@ -107,7 +107,7 @@ class DesembolsoController extends Controller
         }
 
         if (array_sum(array_column($request->cuentas, 'monto')) != $request->monto) {
-            return response()->json(['message' => 'El monto ' . ($request->tipo == 'prestamo' ? 'del prestamo' : 'de la inversión') . ' no coincide con el monto total de las cuentas.']);
+            return response()->json(['message' => 'El monto ' . ($request->tipo == 'prestamo' ? 'del prestamo' : 'de la inversión') . ' no coincide con el monto total de las cuentas.'], 409);
         }
 
         $user = JWTAuth::user();
@@ -143,9 +143,10 @@ class DesembolsoController extends Controller
                         throw new \Exception('Todas las cuentas deben ser de la misma moneda.', 409);
                     }
 
-                    $cuentasUsar[] = ['cuenta' => $cuenta, 'desembolsar' => $cuentaRequest['monto']];
+                    $cuentasUsar[] = ['cuenta' => $cuenta, 'monto' => $cuentaRequest['monto']];
                 }
 
+                // Actualizar desembolso
                 $desembolso->update([
                     'tipo'                   => $request->tipo,
                     'nombre_persona_entidad' => $request->nombre_persona_entidad,
@@ -156,9 +157,10 @@ class DesembolsoController extends Controller
                     'detalle'                => $request->detalle ?? null,
                 ]);
 
+                // Agregamos las cuentas que se usaran
                 foreach ($cuentasUsar as $cuentaUsar) {
-                    $cuentaUsar['cuenta']->decrement('monto',  $cuentaUsar['desembolsar']);
-                    $desembolso->cuentas()->attach($cuentaUsar['cuenta']->id, ['monto' => $cuentaUsar['desembolsar']]);
+                    $cuentaUsar['cuenta']->decrement('monto', $cuentaUsar['monto']);
+                    $desembolso->cuentas()->attach($cuentaUsar['cuenta']->id, ['monto' => $cuentaUsar['monto']]);
                 }
 
                 // Guardar imagenes
@@ -184,19 +186,8 @@ class DesembolsoController extends Controller
         return response()->json(['message' => 'Desembolso actualizado con éxito.'], 200);
     }
 
-    public function changeState(Request $request, $id)
+    public function changeState($id)
     {
-        $validator = Validator::make($request->all(), [
-            'cuentas'         => 'required|array|min:1',
-            'cuentas.*.id'    => 'required|numeric|distinct',
-            'cuentas.*.monto' => 'required|decimal:0,2|min:0',
-
-            'estado'          => 'required|string|in:completo,perdido',
-        ]);
-        if ($validator->fails()) {
-            return response()->json(['message' => $validator->errors()->first(), 'error' => $validator->errors()], 422);
-        }
-
         $user = JWTAuth::user();
 
         $desembolso = Desembolso::where('id', $id)
@@ -206,60 +197,142 @@ class DesembolsoController extends Controller
             ->first();
 
         if (!$desembolso) return response()->json(['message' => 'El desembolso no existe.'], 404);
-        if ($desembolso->estado != 'en_curso') return response(['message' => 'El desembolso ya no se puede editar por que esta ' . $desembolso->estado . '.'], 409);
-        
-        if (!DecimalUtil::iguales($desembolso->desembolsoPagos()->sum('monto'), DecimalUtil::sumarLista(array_column($request->cuentas, 'monto')))) {
-            return response()->json(['message' => 'La suma de los montos de las cuentas no coinciden con la suma de los pagos.'], 409);
-        }
+        if ($desembolso->estado != 'en_curso') return response(['message' => 'El estado del desembolso ya no se puede editar por que esta ' . $desembolso->estado . '.'], 409);
 
-        $faltantes = array_diff($desembolso->cuentas->map(fn ($q) => $q->id)->toArray(), array_column($request->cuentas, 'id'));
-        if (!empty($faltantes)) {
-            return response()->json([
-                'message' => 'Faltan las cuentas con IDs: ' . implode(', ', $faltantes)
-            ], 409);
-        }
-
-        try {
-            DB::transaction(function () use ($request, $user, $desembolso) {
-                $desembolso->update(['estado' => $request->estado]);
-
-                foreach ($request->cuentas as $cuentaRequest) {
-                    $desembolsoCuenta = $desembolso->desembolsoCuentas()->where('cuenta_id', $cuentaRequest['id'])->first();
-                    $desembolsoCuenta->update(['monto_final' => $cuentaRequest['monto']]);
-                    $desembolsoCuenta->cuenta->increment('monto', $desembolsoCuenta->monto);
-
-                    $usuarioCuenta = $user->usuarioCuentas()->where('cuenta_id', $desembolsoCuenta->cuenta->id)->first();
-                    
-                    $diferencia = $cuentaRequest['monto'] - $desembolsoCuenta->monto;
-                    if ($diferencia < 0) { // si la diferencia es un número negativo se toma como un gasto
-                        $desembolsoCuenta->cuenta->decrement('monto', abs($diferencia));
-                        $usuarioCuenta->gastos()->create([
-                            'fecha_ingreso'  => now(),
-                            'monto'          => abs($diferencia),
-                            'categoria'      => $desembolso->tipo == "prestamo" ? "Prestamo" : "Inversión",
-                            'costo_fijo'     => false,
-                            'descripcion'    => 'Gasto que se hizo en ' . ($desembolso->tipo == "prestamo" ? "un prestamo." : "una inversión.")
-                        ]);
-                    } else if ($diferencia > 0) { // de lo contrario es un ingreso
-                        $desembolsoCuenta->cuenta->increment('monto', $diferencia);
-                        $usuarioCuenta->ingreso()->create([
-                            'fecha_ingreso'  => now(),
-                            'monto'          => $diferencia,
-                            'categoria'      => $desembolso->tipo == "prestamo" ? "Prestamo" : "Inversión",
-                            'descripcion'    => 'Ingreso que se genero en ' . ($desembolso->tipo == "prestamo" ? "un prestamo." : "una inversión.") 
-                        ]);
-                    }
-                }
-            });
-        } catch (\Exception $e) {
-            return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 400);
-        }
+        $estado = $desembolso->monto > $desembolso->pagos->sum('monto') ? "perdido" : "completo";
+        $desembolso->update(['estado' => $estado]);
 
         return response()->json(['message' => "El desembolso se cambio de estado correctamente."], 200);
     }
 
-    public function getAll()
+    public function getAll(Request $request)
     {
         $user = JWTAuth::user();
+
+        $desembolsos = Desembolso::whereHas('cuentas.users', function ($q) use ($user) {
+            $q->where('users.id', $user->id)
+                ->where('usuario_cuentas.owner', true);
+        })
+            ->when($request->filled('tipo'), function ($query) use ($request) {
+                $query->where('tipo', $request->tipo); // prestamo o inversion
+            })
+            ->get()->map(function ($q) {
+                return [
+                    "id" => $q->id,
+                    "tipo" => $q->tipo,
+                    "nombre_persona_entidad" => $q->nombre_persona_entidad,
+                    "telefono" => $q->telefono,
+                    "monto" => $q->monto,
+                    "fecha_inicio" => $q->fecha_inicio,
+                    "fecha_fin" => $q->fecha_fin,
+                    "estado" => $q->estado,
+                    "detalle" => $q->detalle,
+                    "cuentas" => $q->desembolsoCuentas->map(function ($desembolsoCuenta) {
+                        return [
+                            'id' => $desembolsoCuenta->cuenta->id,
+                            'tipo_cuenta' => $desembolsoCuenta->cuenta->tipo_cuenta,
+                            'entidad_financiera' => $desembolsoCuenta->cuenta->entidad_financiera,
+                            'etiqueta' => $desembolsoCuenta->cuenta->etiqueta,
+                            'moneda' => $desembolsoCuenta->cuenta->moneda,
+                            'detalle' => [
+                                "id" => $desembolsoCuenta->id,
+                                "monto" => $desembolsoCuenta->monto
+                            ]
+                        ];
+                    }),
+                    "pagos" => $q->pagos->map(function ($pago) {
+                        return [
+                            "id" => $pago->id,
+                            "cuenta_id" => $pago->cuenta_id,
+                            "monto" => $pago->monto,
+                            "fecha_pago" => $pago->fecha_pago,
+                            "descripcion" => $pago->descripcion,
+                            "archivos" => $pago->imagenes->map(function ($img) {
+                                return [
+                                    "id" => $img->id,
+                                    "img_path" => $img->img_path
+                                ];
+                            })
+                        ];
+                    }),
+                    "archivos" => $q->desembolsoImagenes->map(function ($img) {
+                        return [
+                            "id" => $img->id,
+                            "img_path" => $img->img_path
+                        ];
+                    })
+                ];
+            });
+
+        return response()->json([
+            'message' => 'Lista de desembolsos obtenida con éxito.',
+            'lista' => $desembolsos
+        ], 200);
+    }
+
+    public function getById(Request $request, $id)
+    {
+        $user = JWTAuth::user();
+
+        $desembolso = Desembolso::where('id', $id)
+            ->whereHas('cuentas.users', function ($q) use ($user) {
+                $q->where('users.id', $user->id)
+                    ->where('usuario_cuentas.owner', true);
+            })
+            ->when($request->filled('tipo'), function ($query) use ($request) {
+                $query->where('tipo', $request->tipo); // prestamo o inversion
+            })
+            ->first();
+        if (!$desembolso) {
+            return response()->json(['message' => 'El desembolso no existe.'], 404);
+        }
+
+        $mapped = [
+            "id" => $desembolso->id,
+            "tipo" => $desembolso->tipo,
+            "nombre_persona_entidad" => $desembolso->nombre_persona_entidad,
+            "telefono" => $desembolso->telefono,
+            "monto" => $desembolso->monto,
+            "fecha_inicio" => $desembolso->fecha_inicio,
+            "fecha_fin" => $desembolso->fecha_fin,
+            "estado" => $desembolso->estado,
+            "detalle" => $desembolso->detalle,
+            "cuentas" => $desembolso->desembolsoCuentas->map(function ($desembolsoCuenta) {
+                return [
+                    'id' => $desembolsoCuenta->cuenta->id,
+                    'tipo_cuenta' => $desembolsoCuenta->cuenta->tipo_cuenta,
+                    'entidad_financiera' => $desembolsoCuenta->cuenta->entidad_financiera,
+                    'etiqueta' => $desembolsoCuenta->cuenta->etiqueta,
+                    'moneda' => $desembolsoCuenta->cuenta->moneda,
+                    'detalle' => [
+                        "id" => $desembolsoCuenta->id,
+                        "monto" => $desembolsoCuenta->monto,
+                    ]
+                ];
+            }),
+            "pagos" => $desembolso->pagos()->orderBy('created_at', 'desc')->get()->map(function ($pago) {
+                return [
+                    "id" => $pago->id,
+                    "cuenta_id" => $pago->cuenta_id,
+                    "monto" => $pago->monto,
+                    "fecha_pago" => $pago->fecha_pago,
+                    "descripcion" => $pago->descripcion,
+                    "archivos" => $pago->imagenes->map(function ($img) {
+                        return [
+                            "id" => $img->id,
+                            "img_path" => $img->img_path
+                        ];
+                    })
+                ];
+            }),
+            "archivos" => $desembolso->desembolsoImagenes->map(function ($img) {
+                return [
+                    "id" => $img->id,
+                    "img_path" => $img->img_path
+                ];
+            })
+        ];
+
+        return response()->json($mapped, 200);
     }
 }

@@ -5,24 +5,32 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class DesembolsoPago extends Model
+class Pago extends Model
 {
     use HasFactory;
 
-    protected $table = 'desembolso_pagos';
+    protected $table = 'pagos';
 
     protected $fillable = [
+        'cuenta_id',
         'desembolso_id',
-        'monto'
+        'monto',
+        'fecha_pago',
+        'descripcion' 
     ];
+
+    public function cuenta()
+    {
+        return $this->belongsTo(Cuenta::class, 'cuenta_id');
+    }
 
     public function desembolso()
     {
         return $this->belongsTo(Desembolso::class, 'desembolso_id');
     }
 
-    public function desembolsoPagoImagenes()
+    public function imagenes()
     {
-        return $this->hasMany(DesembolsoPagoImagenes::class, 'desembolso_pago_id');
+        return $this->hasMany(PagoImagen::class, 'pago_id');
     }
 }

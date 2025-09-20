@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ingreso;
+use App\Utils\DecimalUtil;
 use App\Utils\UtilFile;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Tymon\JWTAuth\Facades\JWTAuth;
@@ -16,66 +16,78 @@ class IngresoController extends Controller
     public function create(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'cuenta_id'     => 'required|numeric',
-            'fecha_ingreso' => 'required|date',
-            'monto'         => 'required|decimal:0,2|min:0',
-            'categoria'     => 'required|string|max:100',
-            'descripcion'   => 'nullable|string',
-            'archivos'      => 'nullable|array',
-            'archivos.*'    => 'file|mimes:doc,docx,xls,xlsx,ppt,pptx,pdf,jpg,jpeg,png',
+            'cuentas'         => 'required|array|min:1',
+            'cuentas.*.id'    => 'required|numeric|distinct',
+            'cuentas.*.monto' => 'required|decimal:0,2|min:0',
+
+            'fecha_ingreso'   => 'required|date',
+            'monto'           => 'required|decimal:0,2|min:0',
+            'categoria'       => 'required|string|max:100',
+            'descripcion'     => 'nullable|string',
+            
+            'archivos'        => 'nullable|array',
+            'archivos.*'      => 'file|mimes:doc,docx,xls,xlsx,ppt,pptx,pdf,jpg,jpeg,png',
         ]);
         if ($validator->fails()) {
             return response()->json(['message' => $validator->errors()->first(), 'error' => $validator->errors()], 422);
         }
 
+        if (!DecimalUtil::iguales(DecimalUtil::sumarLista(array_column($request->cuentas, 'monto')), $request->monto)) {
+            return response()->json(['message' => 'El monto del ingreso no coincide con el monto total de las cuentas.'], 409);
+        }
+
         $user = JWTAuth::user();
 
-        // Validar si el usuario tiene relación con la cuenta
-        $cuenta = $user->cuentas()->where('cuentas.id', $request->cuenta_id)->first();
+        $cuentasUsar = [];
+        $primeraMoneda = '';
+        foreach ($request->cuentas as $cuentaRequest) {
+            $cuenta = $user->cuentas()->where('cuentas.id', $cuentaRequest['id'])->first();
 
-        if (!$cuenta) {
-            return response()->json(['message' => 'La cuenta no existe.'], 404);
-        }
+            if (!$cuenta) return response()->json(['message' => 'La cuenta con el id ' . $cuentaRequest['id'] . ' no existe.'], 404);
+            if ($cuenta->activo == 0) return response()->json(['message' => 'La cuenta con el id' . $cuentaRequest['id'] . ' esta desactivada.'], 409);
 
-        if ($cuenta->activo == 0) {
-            return response()->json(['message' => 'La cuenta esta desactivada.'], 409);
-        }
-
-        // Guardar archivos
-        $imgsPath = [];
-        if ($request->hasFile('archivos')) {
-            foreach ($request->file('archivos') as $archivo) {
-                // $imgsPath[] = $this->guardarImagen($archivo);
-                $imgsPath[] = UtilFile::guardar('ingresos', $archivo);
+            if ($primeraMoneda == '') {
+                $primeraMoneda = $cuenta->moneda;
+            } else if ($primeraMoneda != $cuenta->moneda) {
+                return response()->json(['message' => 'Todas las cuentas deben ser de la misma moneda.'], 409);
             }
-        }
 
-        $cuenta->update(['monto' => $cuenta->monto + $request->monto]);
+            $cuentasUsar[] = ['cuenta' => $cuenta, 'monto' => $cuentaRequest['monto']];
+        }
 
         // Crear el ingreso
         $ingreso = Ingreso::create([
-            'user_cuenta_id' => $cuenta->pivot->id,
             'fecha_ingreso'  => $request->fecha_ingreso,
             'monto'          => $request->monto,
             'categoria'      => $request->categoria,
             'descripcion'    => $request->descripcion ?? null
         ]);
 
-        foreach ($imgsPath as $ruta) {
-            $ingreso->ingresosImagenes()->create(['img_path' => $ruta]);
+        foreach ($cuentasUsar as $cuentaUsar) {
+            $cuentaUsar['cuenta']->increment('monto',  $cuentaUsar['monto']);
+            $ingreso->cuentas()->attach($cuentaUsar['cuenta']->id, ['monto' => $cuentaUsar['monto']]);
         }
 
-        return response()->json(['message' => 'Ingreso creado con éxito.'], 201);
+        foreach ($request->archivos ?? [] as $archivo) {
+            $path = UtilFile::guardar('ingresos', $archivo);
+            $ingreso->ingresoImagenes()->create(['img_path' => $path]);
+        }
+
+        return response()->json(['message' => 'Ingreso registrado con éxito.'], 201);
     }
 
     public function update(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
-            'cuenta_id'         => 'required|numeric',
+            'cuentas'           => 'required|array|min:1',
+            'cuentas.*.id'      => 'required|numeric|distinct',
+            'cuentas.*.monto'   => 'required|decimal:0,2|min:0',
+
             'fecha_ingreso'     => 'required|date',
             'monto'             => 'required|decimal:0,2|min:0',
             'categoria'         => 'required|string|max:100',
             'descripcion'       => 'nullable|string',
+
             'archivos'          => 'nullable|array',
             'archivos.*'        => 'file|mimes:doc,docx,xls,xlsx,ppt,pptx,pdf,jpg,jpeg,png',
             'archivos_delete'   => 'nullable|array',
@@ -85,104 +97,115 @@ class IngresoController extends Controller
             return response()->json(['message' => $validator->errors()->first(), 'error' => $validator->errors()], 422);
         }
 
-        $ingreso = Ingreso::with(['ingresosImagenes', 'usuarioCuenta', 'usuarioCuenta.cuenta'])->find($id);
-
-        if (!$ingreso) {
-            return response()->json(['message' => 'El ingreso no existe.'], 404);
-        }
-
         $user = JWTAuth::user();
 
-        // Validar si el usuario tiene relación con la cuenta
-        $nuevaCuenta = $user->cuentas()->where('cuentas.id', $request->cuenta_id)->first();
-
-        if (!$nuevaCuenta) {
-            return response()->json(['message' => 'La cuenta no existe.'], 404);
+        if (!DecimalUtil::iguales(DecimalUtil::sumarLista(array_column($request->cuentas, 'monto')), $request->monto)) {
+            return response()->json(['message' => 'El monto del ingreso no coincide con el monto total de las cuentas.'], 409);
         }
 
-        if ($nuevaCuenta->activo == 0) {
-            return response()->json(['message' => 'La cuenta esta desactivada.'], 409);
-        }
+        $ingreso = Ingreso::where('id', $id)
+            ->whereHas('cuentas.users', function ($q) use ($user) {
+                $q->where('users.id', $user->id);
+            })
+            ->first();
 
-        DB::transaction(function () use ($request, $ingreso, $nuevaCuenta) {
-            // Si cambió de cuenta
-            if ($ingreso->usuarioCuenta->cuenta_id != $request->cuenta_id) {
-                $ingreso->usuarioCuenta->cuenta->decrement('monto', $ingreso->monto);
-                $nuevaCuenta->increment('monto', $request->monto);
-            } else {
-                // Solo se actualizó el monto
-                $diferencia = $request->monto - $ingreso->monto;
-                $nuevaCuenta->increment('monto', $diferencia);
-            }
+        if (!$ingreso) return response()->json(['message' => 'El ingreso no existe.'], 404);
 
-            // Actualizar ingreso
-            $ingreso->update([
-                'user_cuenta_id' => $nuevaCuenta->pivot->id,
-                'fecha_ingreso'  => $request->fecha_ingreso,
-                'monto'          => $request->monto,
-                'categoria'      => $request->categoria,
-                'descripcion'    => $request->descripcion ?? null
-            ]);
+        try {
+            DB::transaction(function () use ($request, $user, $ingreso) {
+                $ingreso->ingresoCuentas()->get()->each(function ($cuentaIngreso) {
+                    $cuentaIngreso->cuenta->decrement('monto', $cuentaIngreso->monto);
+                    $cuentaIngreso->delete();
+                });
 
-            // Guardar archivos
-            $imgsPath = [];
-            if ($request->hasFile('archivos')) {
-                foreach ($request->file('archivos') as $archivo) {
-                    // $imgsPath[] = $this->guardarImagen($archivo);
-                    $imgsPath[] = UtilFile::guardar('ingresos', $archivo);
+                $cuentasUsar = [];
+                $primeraMoneda = '';
+                foreach ($request->cuentas as $cuentaRequest) {
+                    $cuenta = $user->cuentas()->where('cuentas.id', $cuentaRequest['id'])->first();
+
+                    if (!$cuenta) throw new \Exception('La cuenta con el id ' . $cuentaRequest['id'] . ' no existe.', 404);
+                    if ($cuenta->activo == 0) throw new \Exception('La cuenta con el id' . $cuentaRequest['id'] . ' esta desactivada.', 409);
+
+                    if ($primeraMoneda == '') {
+                        $primeraMoneda = $cuenta->moneda;
+                    } else if ($primeraMoneda != $cuenta->moneda) {
+                        throw new \Exception('Todas las cuentas deben ser de la misma moneda.', 409);
+                    }
+
+                    $cuentasUsar[] = ['cuenta' => $cuenta, 'monto' => $cuentaRequest['monto']];
                 }
-            }
 
-            foreach ($imgsPath as $ruta) {
-                $ingreso->ingresosImagenes()->create(['img_path' => $ruta]);
-            }
+                // Actualizar ingreso
+                $ingreso->update([
+                    'fecha_ingreso'  => $request->fecha_ingreso,
+                    'monto'          => $request->monto,
+                    'categoria'      => $request->categoria,
+                    'descripcion'    => $request->descripcion ?? null
+                ]);
 
-            // Eliminar imagenes
-            if ($request->archivos_delete) {
-                foreach ($request->archivos_delete as $delete_img) {
-                    $ingreso_img = $ingreso->ingresosImagenes->firstWhere('id', $delete_img);
+                foreach ($cuentasUsar as $cuentaUsar) {
+                    $cuentaUsar['cuenta']->increment('monto',  $cuentaUsar['monto']);
+                    $ingreso->cuentas()->attach($cuentaUsar['cuenta']->id, ['monto' => $cuentaUsar['monto']]);
+                }
+
+                // Guardar imagenes
+                foreach ($request->archivos ?: [] as $archivo) {
+                    $path = UtilFile::guardar('ingresos', $archivo);
+                    $ingreso->ingresoImagenes()->create(['img_path' => $path]);
+                }
+
+                // Eliminar imagenes
+                foreach ($request->archivos_delete ?: [] as $delete_img) {
+                    $ingreso_img = $ingreso->ingresoImagenes->firstWhere('id', $delete_img);
 
                     if ($ingreso_img) {
                         UtilFile::eliminar($ingreso_img->img_path);
                         $ingreso_img->delete();
                     }
                 }
-            }
-        });
+            });
+        } catch (\Exception $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 400);
+        }
 
         return response()->json(['message' => 'Ingreso actualizado con éxito.'], 200);
     }
 
-    public function getAll()
+    public function getAll(Request $request)
     {
         $user = JWTAuth::user();
 
-        $ingresos = Ingreso::with(['usuarioCuenta', 'usuarioCuenta.cuenta', 'ingresosImagenes'])
-            ->whereHas('usuarioCuenta', function ($query) use ($user) {
-                $query->where('user_id', $user->id);
-            })->orderBy('created_at', 'desc')->get()
-            ->map(function ($item) {
-                return [
-                    'id' => $item->id,
-                    'fecha_ingreso' => $item->fecha_ingreso,
-                    'monto' => $item->monto,
-                    'categoria' => $item->categoria,
-                    'descripcion' => $item->descripcion,
-                    'cuenta' => [
-                        'id' => $item->usuarioCuenta->cuenta->id,
-                        'tipo_cuenta' => $item->usuarioCuenta->cuenta->tipo_cuenta,
-                        'entidad_financiera' => $item->usuarioCuenta->cuenta->entidad_financiera,
-                        'etiqueta' => $item->usuarioCuenta->cuenta->etiqueta,
-                        'moneda' => $item->usuarioCuenta->cuenta->moneda,
-                    ],
-                    'archivos' => $item->ingresosImagenes->map(function ($img) {
-                        return [
-                            'id' => $img->id,
-                            'img_path' => $img->img_path
-                        ];
-                    })
-                ];
-            });
+        $ingresos = Ingreso::whereHas('cuentas.users', function ($q) use ($user) {
+            $q->where('users.id', $user->id)
+                ->where('usuario_cuentas.owner', true);
+        })->get()->map(function ($q) {
+            return [
+                'id' => $q->id,
+                'fecha_ingreso' => $q->fecha_ingreso,
+                'monto' => $q->monto,
+                'categoria' => $q->categoria,
+                'descripcion' => $q->descripcion,
+                "cuentas" => $q->ingresoCuentas->map(function ($ingresoCuenta) {
+                    return [
+                        'id' => $ingresoCuenta->cuenta->id,
+                        'tipo_cuenta' => $ingresoCuenta->cuenta->tipo_cuenta,
+                        'entidad_financiera' => $ingresoCuenta->cuenta->entidad_financiera,
+                        'etiqueta' => $ingresoCuenta->cuenta->etiqueta,
+                        'moneda' => $ingresoCuenta->cuenta->moneda,
+                        'detalle' => [
+                            "id" => $ingresoCuenta->id,
+                            "monto" => $ingresoCuenta->monto
+                        ]
+                    ];
+                }),
+                "archivos" => $q->ingresoImagenes->map(function ($img) {
+                    return [
+                        "id" => $img->id,
+                        "img_path" => $img->img_path
+                    ];
+                })
+            ];
+        });
 
         return response()->json([
             'message' => 'Lista de ingresos obtenida con éxito.',

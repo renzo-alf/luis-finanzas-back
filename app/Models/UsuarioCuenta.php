@@ -27,14 +27,4 @@ class UsuarioCuenta extends Model
     {
         return $this->belongsTo(Cuenta::class);
     }
-
-    public function ingreso()
-    {
-        return $this->hasMany(Ingreso::class, 'user_cuenta_id');
-    }
-
-    public function gastos()
-    {
-        return $this->hasMany(Gasto::class, 'user_cuenta_id');
-    }
 }

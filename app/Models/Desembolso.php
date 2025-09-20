@@ -25,11 +25,6 @@ class Desembolso extends Model
         return $this->hasMany(DesembolsoImagenes::class, 'desembolso_id');
     }
 
-    public function desembolsoPagos()
-    {
-        return $this->hasMany(DesembolsoPago::class, 'desembolso_id');
-    }
-
     public function cuentas()
     {
         return $this->belongsToMany(Cuenta::class, 'cuenta_desembolsos', 'desembolso_id', 'cuenta_id')
@@ -40,5 +35,9 @@ class Desembolso extends Model
     public function desembolsoCuentas()
     {
         return $this->hasMany(CuentaDesembolso::class, 'desembolso_id');
+    }
+
+    public function pagos() {
+        return $this->hasMany(Pago::class, 'desembolso_id');
     }
 }

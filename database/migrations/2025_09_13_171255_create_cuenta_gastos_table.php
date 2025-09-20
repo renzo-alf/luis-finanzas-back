@@ -11,9 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('desembolso_pagos', function (Blueprint $table) {
+        Schema::create('cuenta_gastos', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('desembolso_id')->constrained('desembolsos')->onDelete('cascade');
+            $table->foreignId('cuenta_id')->constrained('cuentas')->onDelete('cascade');
+            $table->foreignId('gasto_id')->constrained('gastos')->onDelete('cascade');
 
             $table->decimal('monto', 18, 2)->default(0.00);
 
@@ -26,6 +27,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('desembolso_pagos');
+        Schema::dropIfExists('cuenta_gastos');
     }
 };

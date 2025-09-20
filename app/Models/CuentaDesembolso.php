@@ -15,7 +15,6 @@ class CuentaDesembolso extends Model
         'cuenta_id',
         'desembolso_id',
         'monto',
-        'monto_final'
     ];
 
     // Relación inversa

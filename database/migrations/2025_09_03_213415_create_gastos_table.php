@@ -13,9 +13,8 @@ return new class extends Migration
     {
         Schema::create('gastos', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_cuenta_id')->constrained('usuario_cuentas')->onDelete('cascade');
 
-            $table->dateTime('fecha_ingreso');
+            $table->dateTime('fecha_gasto');
             $table->decimal('monto', 18, 2)->default(0.00);
             $table->string('categoria');
             $table->boolean('costo_fijo');
