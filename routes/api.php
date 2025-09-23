@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CompromisoController;
 use App\Http\Controllers\CuentaController;
 use App\Http\Controllers\CuentaDesembolsoPagoController;
+use App\Http\Controllers\CumplidoController;
 use App\Http\Controllers\DesembolsoController;
 use App\Http\Controllers\EtiquetaController;
 use App\Http\Controllers\GastoController;
@@ -64,9 +66,21 @@ Route::middleware([IsUserAuth::class])->group(function () {
         Route::get('/desembolsos', [DesembolsoController::class, 'getAll']);
         Route::get('/desembolsos/{id}', [DesembolsoController::class, 'getById']);
 
-        // Pagos Desembolsos
+        // Pagos del Desembolsos
         Route::post('/desembolsos/pagos/{id}', [CuentaDesembolsoPagoController::class, 'update']); // Pagos
         Route::delete('/desembolsos/pagos/{id}', [CuentaDesembolsoPagoController::class, 'delete']); // Pagos')
+
+        // Compromisos
+        Route::post('/compromisos', [CompromisoController::class, 'create']);
+        Route::post('/compromisos/cumplidos', [CumplidoController::class, 'create']); // Cumplidos
+        Route::post('/compromisos/{id}', [CompromisoController::class, 'update']);
+        Route::put('/compromisos/{id}/change-state', [CompromisoController::class, 'changeState']);
+        Route::get('/compromisos', [CompromisoController::class, 'getAll']);
+        Route::get('/compromisos/{id}', [CompromisoController::class, 'getById']);
+
+        // Cumplidos del compromiso
+        Route::post('/compromisos/cumplidos/{id}', [CumplidoController::class, 'update']); // Cumplidos
+        Route::delete('/compromisos/cumplidos/{id}', [CumplidoController::class, 'delete']); // Cumplidos')
 
     });
 });

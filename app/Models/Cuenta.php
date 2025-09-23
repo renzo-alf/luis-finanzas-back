@@ -65,4 +65,20 @@ class Cuenta extends Model
     public function pagos() {
         return $this->hasMany(Pago::class, 'cuenta_id');
     }
+
+    public function compromisos()
+    {
+        return $this->belongsToMany(Compromiso::class, 'cuenta_compromisos', 'cuenta_id', 'compromiso_id')
+            ->withPivot(['id', 'monto']) // incluir campos extra
+            ->withTimestamps();
+    }
+
+    public function cuentaCompromisos()
+    {
+        return $this->hasMany(CuentaCompromiso::class, 'cuenta_id');
+    }
+
+    public function cumplidos() {
+        return $this->hasMany(Cumplido::class, 'cuenta_id');
+    }
 }
