@@ -13,6 +13,7 @@ class Desembolso extends Model
         'tipo',
         'nombre_persona_entidad',
         'telefono',
+        'categoria',
         'monto',
         'fecha_inicio',
         'fecha_fin',
