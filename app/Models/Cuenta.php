@@ -81,4 +81,8 @@ class Cuenta extends Model
     public function cumplidos() {
         return $this->hasMany(Cumplido::class, 'cuenta_id');
     }
+
+    public function abonos() {
+        return $this->hasMany(Abono::class, 'cuenta_id');
+    }
 }

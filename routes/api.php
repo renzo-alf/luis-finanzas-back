@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AhorroController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompromisoController;
 use App\Http\Controllers\CuentaController;
@@ -82,5 +83,12 @@ Route::middleware([IsUserAuth::class])->group(function () {
         Route::post('/compromisos/cumplidos/{id}', [CumplidoController::class, 'update']); // Cumplidos
         Route::delete('/compromisos/cumplidos/{id}', [CumplidoController::class, 'delete']); // Cumplidos')
 
+        // Ahorros
+        Route::post('/ahorros', [AhorroController::class, 'create']);
+        // Route::post('/ahorros/cumplidos', [AhorroController::class, 'create']); // Cumplidos
+        // Route::post('/ahorros/{id}', [AhorroController::class, 'update']);
+        // Route::put('/ahorros/{id}/change-state', [AhorroController::class, 'changeState']);
+        Route::get('/ahorros', [AhorroController::class, 'getAll']);
+        // Route::get('/ahorros/{id}', [AhorroController::class, 'getById']);
     });
 });
