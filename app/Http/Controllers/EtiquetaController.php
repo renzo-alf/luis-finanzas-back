@@ -12,7 +12,7 @@ class EtiquetaController extends Controller
     public function create(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'tipo'   => 'required|in:ingreso,gasto,ahorro,inversion',
+            'tipo'   => 'required|in:ingreso,gasto,ahorro,inversion,credito,nombreInversion,nombrePrestamo',
             'nombre' => 'required|string|max:255',
         ]);
         if ($validator->fails()) {

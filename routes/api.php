@@ -3,6 +3,8 @@
 use App\Http\Controllers\AhorroController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompromisoController;
+use App\Http\Controllers\CreditoController;
+use App\Http\Controllers\CreditoPagoController;
 use App\Http\Controllers\CuentaController;
 use App\Http\Controllers\CuentaDesembolsoPagoController;
 use App\Http\Controllers\CumplidoController;
@@ -10,6 +12,8 @@ use App\Http\Controllers\DesembolsoController;
 use App\Http\Controllers\EtiquetaController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\IngresoController;
+use App\Http\Controllers\PPPagoController;
+use App\Http\Controllers\PrestamoPersonalController;
 use App\Http\Middleware\IsAdmin;
 use App\Http\Middleware\IsCustomer;
 use App\Http\Middleware\IsUserAuth;
@@ -85,10 +89,33 @@ Route::middleware([IsUserAuth::class])->group(function () {
 
         // Ahorros
         Route::post('/ahorros', [AhorroController::class, 'create']);
-        // Route::post('/ahorros/cumplidos', [AhorroController::class, 'create']); // Cumplidos
-        // Route::post('/ahorros/{id}', [AhorroController::class, 'update']);
-        // Route::put('/ahorros/{id}/change-state', [AhorroController::class, 'changeState']);
+        Route::put('/ahorros/{id}', [AhorroController::class, 'update']);
+        Route::put('/ahorros/{id}/change-state', [AhorroController::class, 'changeState']);
         Route::get('/ahorros', [AhorroController::class, 'getAll']);
-        // Route::get('/ahorros/{id}', [AhorroController::class, 'getById']);
+        Route::get('/ahorros/{id}', [AhorroController::class, 'getById']);
+
+        // Prestamos personales
+        Route::post('/prestamos-personales', [PrestamoPersonalController::class, 'create']);
+        Route::post('/prestamos-personales/pagos', [PPPagoController::class, 'create']); // Pagos
+        Route::post('/prestamos-personales/{id}', [PrestamoPersonalController::class, 'update']);
+        // Route::put('/ahorros/{id}/change-state', [AhorroController::class, 'changeState']);
+        Route::get('/prestamos-personales', [PrestamoPersonalController::class, 'getAll']);
+        Route::get('/prestamos-personales/{id}', [PrestamoPersonalController::class, 'getById']);
+
+        // Pagos del Prestamo Personal
+        Route::post('/prestamos-personales/pagos/{id}', [PPPagoController::class, 'update']); // Pagos
+        Route::delete('/prestamos-personales/pagos/{id}', [PPPagoController::class, 'delete']); // Pagos
+
+        // Creditos
+        Route::post('/creditos', [CreditoController::class, 'create']);
+        Route::put('/creditos/{id}', [CreditoController::class, 'update']);
+        // Route::put('/ahorros/{id}/change-state', [AhorroController::class, 'changeState']);
+        Route::get('/creditos', [CreditoController::class, 'getAll']);
+        Route::get('/creditos/{id}', [CreditoController::class, 'getById']);
+
+        // Pagos del credito
+        Route::post('/creditos/pagos', [CreditoPagoController::class, 'create']); // Pagos
+        Route::post('/creditos/pagos/{id}', [CreditoPagoController::class, 'update']); // Pagos
+        Route::delete('/creditos/pagos/{id}', [CreditoPagoController::class, 'delete']); // Pagos
     });
 });

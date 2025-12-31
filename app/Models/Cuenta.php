@@ -85,4 +85,16 @@ class Cuenta extends Model
     public function abonos() {
         return $this->hasMany(Abono::class, 'cuenta_id');
     }
+
+    public function prestamosPersonales() {
+        return $this->hasMany(PrestamoPersonal::class, 'cuenta_id');
+    }
+
+    public function PPPagos() {
+        return $this->hasMany(PPPago::class, 'cuenta_id');
+    }
+    
+    public function creditoPagos() {
+        return $this->hasMany(CreditoPago::class, 'cuenta_id');
+    }
 }

@@ -14,16 +14,16 @@ class AhorroController extends Controller
     public function create(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'categoria'      => 'required|string',
-            'moneda'         => 'required|in:soles,dolares',
-            'meta_monto'     => 'required|decimal:0,2|min:0.01',  
-            'fecha_fin'      => 'required|date|after:now',
-            'descripcion'    => 'required|string',
+            'categoria'          => 'required|string',
+            'moneda'             => 'required|in:soles,dolares',
+            'meta_monto'         => 'required|decimal:0,2|min:0.01',
+            'fecha_fin'          => 'required|date|after:now',
+            'descripcion'        => 'required|string',
 
-            'monto_inicial'  => 'nullable|numeric|min:0.01',
-            'cuentas'        => 'required_if:monto_inicial,>,0|array|min:1',
-            'cuentas.*cuenta_id'    => 'required_if:monto_inicial,>,0|numeric|distinct',
-            'cuentas.*monto' => 'required_if:monto_inicial,>,0|decimal:0,2|min:0.01'
+            'monto_inicial'      => 'nullable|numeric|min:0.01',
+            'cuentas'            => 'required_if:monto_inicial,>,0|array|min:1',
+            'cuentas.*cuenta_id' => 'required_if:monto_inicial,>,0|numeric|distinct',
+            'cuentas.*monto'     => 'required_if:monto_inicial,>,0|decimal:0,2|min:0.01'
         ], [
             'fecha_fin.after' => 'La fecha final del ahorro debe ser una posterior a la fecha actual.',
         ]);
@@ -32,7 +32,6 @@ class AhorroController extends Controller
         }
 
         $user = JWTAuth::user();
-
 
         $cuentasUsar = [];
         if ($request->monto_inicial) {
@@ -76,7 +75,60 @@ class AhorroController extends Controller
         return response()->json(['message' => 'Ahorro creada con éxito.'], 201);
     }
 
-    public function getAll(Request $request)
+    public function update(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'categoria'          => 'required|string',
+            'meta_monto'         => 'required|decimal:0,2|min:0.01',
+            'fecha_fin'          => 'required|date|after:now',
+            'descripcion'        => 'required|string'
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first(), 'error' => $validator->errors()], 422);
+        }
+
+        $user = JWTAuth::user();
+
+        $ahorro = $user->ahorros->where('id', $id)->first();
+        if (!$ahorro) return response()->json(['message' => 'El ahorro no existe.'], 404);
+
+        $ahorro->update([
+            'categoria' => $request->categoria,
+            'meta_monto' => $request->meta_monto,
+            'fecha_fin' => $request->fecha_fin,
+            'descripcion' => $request->descripcion ?? null,
+        ]);
+
+        return response()->json(['message' => 'Ahorro actualizada con éxito.'], 200);
+    }
+
+    public function changeState($id)
+    {
+        $user = JWTAuth::user();
+
+        $ahorro = $user->ahorros->where('id', $id)->first();
+        if (!$ahorro) return response()->json(['message' => 'El ahorro no existe.'], 404);
+        if ($ahorro->estado != 'en_curso') return response(['message' => 'El estado del ahorro ya no se puede editar por que esta ' . $ahorro->estado . '.'], 409);
+        if ($ahorro->meta_monto > $ahorro->abonos->sum('monto')) return response(['message' => 'Aun no se ha llegado a la meta del monto del ahorro'], 409);
+
+        $ahorro->update(['estado' => 'completo']);
+
+        return response()->json(['message' => "El ahorro se completo correctamente."], 200);
+    }
+
+    public function retirarACuenta (Request $request) {
+        $validator = Validator::make($request->all(), [
+            'monto' => 'required|decimal:0,2|min:0.01',
+            'cuenta_id' => 'required|numeric',
+            'descripcion' => 'required|string',
+        ]);
+        
+        $user = JWTAuth::user();
+
+        
+    }
+
+    public function getAll()
     {
         $user = JWTAuth::user();
 
@@ -117,5 +169,46 @@ class AhorroController extends Controller
             'message' => 'Lista de ahorros obtenida con éxito.',
             'lista' => $ahorros
         ], 200);
+    }
+
+    public function getById($id)
+    {
+        $user = JWTAuth::user();
+
+        $ahorro = $user->ahorros->where('id', $id)->first();
+        if ($ahorro) return response()->json(['message' => 'El ahorro no existe.'], 404);
+
+        $mapped = [
+            'id' => $ahorro->id,
+            'categoria' => $ahorro->categoria,
+            'moneda' => $ahorro->moneda,
+            'meta_monto' => $ahorro->meta_monto,
+            'fecha_fin' => $ahorro->fecha_fin,
+            'estado' => $ahorro->estado,
+            'descripcion' => $ahorro->descripcion,
+            "abonos" => $ahorro->abonos->map(function ($abono) {
+                return [
+                    'id' => $abono->id,
+                    'monto' => $abono->monto,
+                    'fecha_abono' => $abono->fecha_abono,
+                    'descripcion' => $abono->descripcion,
+                    'cuenta' => [
+                        'id' => $abono->cuenta->id,
+                        'tipo_cuenta' => $abono->cuenta->tipo_cuenta,
+                        'entidad_financiera' => $abono->cuenta->entidad_financiera,
+                        'etiqueta' => $abono->cuenta->etiqueta,
+                        'moneda' => $abono->cuenta->moneda,
+                    ],
+                    'archivos' => $abono->imagenes->map(function ($img) {
+                        return [
+                            "id" => $img->id,
+                            "img_path" => $img->img_path
+                        ];
+                    })
+                ];
+            })
+        ];
+        
+        return response()->json($mapped, 200);
     }
 }

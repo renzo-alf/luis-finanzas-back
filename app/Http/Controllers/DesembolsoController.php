@@ -220,7 +220,7 @@ class DesembolsoController extends Controller
             ->when($request->filled('tipo'), function ($query) use ($request) {
                 $query->where('tipo', $request->tipo); // prestamo o inversion
             })
-            ->get()->map(function ($q) {
+            ->orderBy('created_at', 'desc')->get()->map(function ($q) {
                 return [
                     "id" => $q->id,
                     "tipo" => $q->tipo,

@@ -50,6 +50,11 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(Ahorro::class, 'user_id');
     }
 
+    public function creditos()
+    {
+        return $this->hasMany(Credito::class, 'user_id');
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *

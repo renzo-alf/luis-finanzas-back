@@ -206,11 +206,11 @@ class CompromisoController extends Controller
         $compromisos = Compromiso::whereHas('cuentas.users', function ($q) use ($user) {
             $q->where('users.id', $user->id)
                 ->where('usuario_cuentas.owner', true);
-        })->get()->map(function ($q) {
+        })->orderBy('created_at', 'desc')->get()->map(function ($q) {
                 return [
                     "id" => $q->id,
                     "nombre_persona_entidad" => $q->nombre_persona_entidad,
-                    "telefono" => $q->telefono,
+                    "telefono" => $q->telefono, 
                     "monto" => $q->monto,
                     "fecha_inicio" => $q->fecha_inicio,
                     "fecha_fin" => $q->fecha_fin,
