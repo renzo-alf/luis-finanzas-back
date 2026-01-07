@@ -12,6 +12,7 @@ class Cuenta extends Model
     protected $fillable = [
         'tipo_cuenta',
         'entidad_financiera',
+        'archivo_general_id',
         'etiqueta',
         'cuenta',
         'moneda',
@@ -26,65 +27,14 @@ class Cuenta extends Model
             ->withTimestamps();
     }
 
-    public function ingresos()
+    public function transacciones()
     {
-        return $this->belongsToMany(Ingreso::class, 'cuenta_ingresos', 'cuenta_id', 'ingreso_id')
-            ->withPivot(['id', 'monto']) // incluir campos extra
-            ->withTimestamps();
+        return $this->hasMany(Transaccion::class, 'cuenta_id');
     }
 
-    public function cuentaIngresos()
-    {
-        return $this->hasMany(CuentaIngreso::class, 'cuenta_id');
-    }
 
-    public function gastos()
-    {
-        return $this->belongsToMany(Gasto::class, 'cuenta_gastos', 'cuenta_id', 'gasto_id')
-            ->withPivot(['id', 'monto']) // incluir campos extra
-            ->withTimestamps();
-    }
 
-    public function cuentaGastos()
-    {
-        return $this->hasMany(CuentaGasto::class, 'cuenta_id');
-    }
 
-    public function desembolsos()
-    {
-        return $this->belongsToMany(Desembolso::class, 'cuenta_desembolsos', 'cuenta_id', 'desembolso_id')
-            ->withPivot(['id', 'monto']) // incluir campos extra
-            ->withTimestamps();
-    }
-
-    public function cuentaDesembolsos()
-    {
-        return $this->hasMany(CuentaDesembolso::class, 'cuenta_id');
-    }
-
-    public function pagos() {
-        return $this->hasMany(Pago::class, 'cuenta_id');
-    }
-
-    public function compromisos()
-    {
-        return $this->belongsToMany(Compromiso::class, 'cuenta_compromisos', 'cuenta_id', 'compromiso_id')
-            ->withPivot(['id', 'monto']) // incluir campos extra
-            ->withTimestamps();
-    }
-
-    public function cuentaCompromisos()
-    {
-        return $this->hasMany(CuentaCompromiso::class, 'cuenta_id');
-    }
-
-    public function cumplidos() {
-        return $this->hasMany(Cumplido::class, 'cuenta_id');
-    }
-
-    public function abonos() {
-        return $this->hasMany(Abono::class, 'cuenta_id');
-    }
 
     public function prestamosPersonales() {
         return $this->hasMany(PrestamoPersonal::class, 'cuenta_id');

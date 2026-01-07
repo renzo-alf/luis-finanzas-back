@@ -35,6 +35,37 @@ class User extends Authenticatable implements JWTSubject
             ->withTimestamps();
     }
 
+    public function ingresos()
+    {
+        return $this->hasMany(Ingreso::class, 'user_id');
+    }
+
+    public function gastos()
+    {
+        return $this->hasMany(Gasto::class, 'user_id');
+    }
+
+    public function desembolsos()
+    {
+        return $this->hasMany(Desembolso::class, 'user_id');
+    }
+
+    public function compromisos()
+    {
+        return $this->hasMany(Compromiso::class, 'user_id');
+    }
+
+    public function ahorros()
+    {
+        return $this->hasMany(Ahorro::class, 'user_id');
+    }
+
+
+
+
+
+
+
     public function usuarioCuentas()
     {
         return $this->hasMany(UsuarioCuenta::class, 'user_id');
@@ -43,11 +74,6 @@ class User extends Authenticatable implements JWTSubject
     public function etiquetas()
     {
         return $this->hasMany(Etiqueta::class, 'user_id');
-    }
-
-    public function ahorros()
-    {
-        return $this->hasMany(Ahorro::class, 'user_id');
     }
 
     public function creditos()

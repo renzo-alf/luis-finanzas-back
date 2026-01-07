@@ -12,6 +12,7 @@ class Compromiso extends Model
     protected $table = "compromisos";
 
     protected $fillable = [
+        'user_id',
         'nombre_persona_entidad',
         'telefono',
         'monto',
@@ -21,24 +22,8 @@ class Compromiso extends Model
         'detalle'
     ];
 
-    public function imagenes()
+    public function user()
     {
-        return $this->hasMany(CompromisoImagen::class, 'compromiso_id');
-    }
-
-    public function cuentas()
-    {
-        return $this->belongsToMany(Cuenta::class, 'cuenta_compromisos', 'compromiso_id', 'cuenta_id')
-            ->withPivot(['id', 'monto'])
-            ->withTimestamps();
-    }
-
-    public function compromisoCuentas()
-    {
-        return $this->hasMany(CuentaCompromiso::class, 'compromiso_id');
-    }
-
-    public function cumplidos() {
-        return $this->hasMany(Cumplido::class, 'compromiso_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

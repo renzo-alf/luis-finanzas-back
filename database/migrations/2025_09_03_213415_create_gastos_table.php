@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('gastos', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
 
             $table->dateTime('fecha_gasto');
             $table->decimal('monto', 18, 2)->default(0.00);

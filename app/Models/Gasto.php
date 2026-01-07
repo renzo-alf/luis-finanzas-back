@@ -10,6 +10,7 @@ class Gasto extends Model
     use HasFactory;
 
     protected $fillable = [
+        'user_id',
         'fecha_gasto',
         'monto',
         'categoria',
@@ -17,20 +18,8 @@ class Gasto extends Model
         'descripcion'
     ];
 
-    public function cuentas()
+    public function user()
     {
-        return $this->belongsToMany(Cuenta::class, 'cuenta_gastos', 'gasto_id', 'cuenta_id')
-            ->withPivot(['id', 'monto']) // incluir campos extra
-            ->withTimestamps();
-    }
-
-    public function gastoCuentas()
-    {
-        return $this->hasMany(CuentaGasto::class, 'gasto_id');
-    }
-
-    public function gastoImagenes()
-    {
-        return $this->hasMany(GastosImagenes::class, 'gasto_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

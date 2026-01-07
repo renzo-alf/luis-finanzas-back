@@ -16,6 +16,7 @@ return new class extends Migration
 
             $table->string('tipo_cuenta');
             $table->string('entidad_financiera');
+            $table->string('archivo_general_id')->nullable();
             $table->string('etiqueta');
             $table->string('moneda');
             $table->decimal('monto', 18, 2)->default(0);

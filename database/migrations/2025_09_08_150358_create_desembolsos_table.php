@@ -13,10 +13,12 @@ return new class extends Migration
     {
         Schema::create('desembolsos', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
 
             $table->string('tipo', 20);
             $table->string('nombre_persona_entidad');
             $table->string('telefono');
+            $table->string('categoria')->nullable();
             $table->decimal('monto', 18, 2)->default(0.00);
             $table->dateTime('fecha_inicio');
             $table->dateTime('fecha_fin');
