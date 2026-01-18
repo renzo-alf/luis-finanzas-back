@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers\Ahorro;
 
-use App\Models\ArchivosGenerales;
 use App\Models\Transaccion;
 use App\Utils\DecimalUtil;
 use App\Utils\UtilFile;
-use Illuminate\Http\Request;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
@@ -50,6 +49,7 @@ class AhorroService
         "tipo" => "deposito",
         "flujo" => "salida",
         "estado" => "completo",
+        "fecha_artificial" => Carbon::now()->subHours(5)->format('Y-m-d H:i:s'),
         "monto" => $cuentaUsar['abonar'],
         "origen_id" => $ahorro->id,
         "origen_tipo" => 'ahorro',
@@ -99,11 +99,11 @@ class AhorroService
   {
     $user = JWTAuth::user();
 
-    $ingresos = $user->ahorros()->orderBy('created_at', 'desc')->get()->map(function ($q) {
+    $ahorros = $user->ahorros()->orderBy('created_at', 'desc')->get()->map(function ($q) {
       $movimientos = Transaccion::where('origen_id', $q->id)
         ->where('origen_tipo', 'ahorro')
         ->where('tipo', 'deposito')
-        ->orderBy('created_at', 'desc')
+        ->orderBy('fecha_artificial', 'desc')
         ->get();
 
       return [
@@ -141,7 +141,7 @@ class AhorroService
 
     return response()->json([
       'message' => 'Lista de ahorros obtenida con éxito.',
-      'lista' => $ingresos
+      'lista' => $ahorros
     ], 200);
   }
 
@@ -155,7 +155,7 @@ class AhorroService
     $movimientos = Transaccion::where('origen_id', $ahorro->id)
       ->where('origen_tipo', 'ahorro')
       ->where('tipo', 'deposito')
-      ->orderBy('created_at', 'desc')
+      ->orderBy('fecha_artificial', 'desc')
       ->get();
 
     $mapped = [

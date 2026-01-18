@@ -198,7 +198,7 @@ class DesembolsoService
     $ingresos = $user->desembolsos()->when($request->filled('tipo'), function ($query) use ($request) {
       $query->where('tipo', $request->tipo); // prestamo o inversion
     })
-      ->orderBy('created_at', 'desc')->get()->map(function ($q) use ($request) {
+      ->orderBy('fecha_inicio', 'desc')->get()->map(function ($q) use ($request) {
         $transacciones_de_desembolsos = Transaccion::where('origen_id', $q->id)
           ->where('origen_tipo', $request->tipo == 'prestamo' ? 'prestamo' : 'inversion')
           ->where('tipo', 'inicio')
@@ -211,7 +211,7 @@ class DesembolsoService
           ->where('origen_tipo', $request->tipo == 'prestamo' ? 'prestamo' : 'inversion')
           ->where('tipo', 'deposito')
           ->where('flujo', 'entrada')
-          ->orderBy('created_at', 'desc')
+          ->orderBy('fecha_artificial', 'desc')
           ->get();
 
         return [
@@ -287,7 +287,7 @@ class DesembolsoService
       ->where('origen_tipo', $desembolso->tipo == 'prestamo' ? 'prestamo' : 'inversion')
       ->where('tipo', 'deposito')
       ->where('flujo', 'entrada')
-      ->orderBy('created_at', 'desc')
+      ->orderBy('fecha_artificial', 'desc')
       ->get();
 
     $mapped = [

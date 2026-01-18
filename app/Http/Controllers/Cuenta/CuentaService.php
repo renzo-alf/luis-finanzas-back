@@ -28,7 +28,7 @@ class CuentaService
         ], 422);
       }
 
-      if ($dto["archivo_general_id"]) {
+      if (isset($dto["archivo_general_id"])) {
         $existArchivo = ArchivosGenerales::where('id', $dto["archivo_general_id"])
           ->where('tabla_nombre', 'entidades')
           ->where('tabla_element_id', $user->id);
@@ -75,6 +75,14 @@ class CuentaService
     $cuenta = $user->cuentas()->where('cuentas.id', $id)->first();
     if (!$cuenta) return response()->json(['message' => 'La cuenta no existe.'], 403);
     if ($cuenta->pivot->owner == 0) return response()->json(['message' => 'Solo el dueño de la cuenta pueden actualizar.'], 403);
+
+    if (isset($dto["archivo_general_id"])) {
+      $existArchivo = ArchivosGenerales::where('id', $dto["archivo_general_id"])
+        ->where('tabla_nombre', 'entidades')
+        ->where('tabla_element_id', $user->id);
+
+      if (!$existArchivo) return response()->json(['message' => 'La imagen de la entidad ingresada no existe.'], 404);
+    }
 
     $cuenta->update([
       'entidad_financiera' => $cuenta->tipo_cuenta == "digital" ? $dto["entidad_financiera"] : "-",
@@ -152,7 +160,7 @@ class CuentaService
     ], 200);
   }
 
-  static function addImgEntidad($dto) 
+  static function addImgEntidad($dto)
   {
     $user = JWTAuth::user();
 
@@ -169,7 +177,7 @@ class CuentaService
     ], 201);
   }
 
-  static function deleteImgEntidad($id) 
+  static function deleteImgEntidad($id)
   {
     $user = JWTAuth::user();
 
@@ -186,7 +194,7 @@ class CuentaService
     ], 200);
   }
 
-  static function getAllImgEntidades() 
+  static function getAllImgEntidades()
   {
     $user = JWTAuth::user();
 

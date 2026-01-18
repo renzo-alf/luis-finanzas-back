@@ -166,7 +166,7 @@ class GastoService
   {
     $user = JWTAuth::user();
 
-    $ingresos = $user->gastos()->orderBy('created_at', 'desc')->get()->map(function ($q) {
+    $ingresos = $user->gastos()->orderBy('fecha_gasto', 'desc')->get()->map(function ($q) {
       $transacciones_de_gasto = Transaccion::where('origen_id', $q->id)
         ->where('origen_tipo', 'gasto')
         ->where('tipo', 'inicio')

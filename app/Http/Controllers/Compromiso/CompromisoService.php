@@ -185,11 +185,11 @@ class CompromisoService
     ], 200);
   }
 
-  static function getAll(Request $request)
+  static function getAll()
   {
     $user = JWTAuth::user();
 
-    $compromisos = $user->compromisos()->orderBy('created_at', 'desc')->get()->map(function ($q) use ($request) {
+    $compromisos = $user->compromisos()->orderBy('fecha_inicio', 'desc')->get()->map(function ($q) {
       $transacciones_de_compromiso = Transaccion::where('origen_id', $q->id)
         ->where('origen_tipo', 'compromiso')
         ->where('tipo', 'inicio')
@@ -202,7 +202,7 @@ class CompromisoService
         ->where('origen_tipo', 'compromiso')
         ->where('tipo', 'deposito')
         ->where('flujo', 'salida')
-        ->orderBy('created_at', 'desc')
+        ->orderBy('fecha_artificial', 'desc')
         ->get();
 
       return [
@@ -276,7 +276,7 @@ class CompromisoService
       ->where('origen_tipo', 'compromiso')
       ->where('tipo', 'deposito')
       ->where('flujo', 'salida')
-      ->orderBy('created_at', 'desc')
+      ->orderBy('fecha_artificial', 'desc')
       ->get();
 
     $mapped = [

@@ -162,7 +162,7 @@ class IngresoService
   {
     $user = JWTAuth::user();
 
-    $ingresos = $user->ingresos()->orderBy('created_at', 'desc')->get()->map(function ($q) {
+    $ingresos = $user->ingresos()->orderBy('fecha_ingreso', 'desc')->get()->map(function ($q) {
       $transacciones_de_ingreso = Transaccion::where('origen_id', $q->id)
         ->where('origen_tipo', 'ingreso')
         ->where('tipo', 'inicio')
