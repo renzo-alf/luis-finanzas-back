@@ -62,6 +62,7 @@ Route::middleware([IsUserAuth::class])->group(function () {
         // Gastos
         Route::post('/gastos', [GastoController::class, 'create']);
         Route::post('/gastos/{id}', [GastoController::class, 'update']);
+        Route::delete('/gastos/{id}', [GastoController::class, 'delete']);
         Route::get('/gastos', [GastoController::class, 'getAll']);
 
         // Desembolsos

@@ -42,7 +42,7 @@ class GastoService
       'fecha_gasto'    => $dto["fecha_gasto"],
       'monto'          => $dto["monto"],
       'categoria'      => $dto["categoria"],
-      'costo_fijo'     => !$dto["costo_fijo"] ? false : true,
+      'costo_fijo'     => isset($dto["costo_fijo"]) && $dto["costo_fijo"] == "1" ? true : false,
       'descripcion'    => $dto["descripcion"] ?? null
     ]);
 
@@ -85,13 +85,13 @@ class GastoService
 
     try {
       DB::transaction(function () use ($dto, $user, $gasto) {
-      Transaccion::where('origen_id', $gasto->id)
-        ->where('origen_tipo', 'gasto')
-        ->where('tipo', 'inicio')
-        ->get()->each(function ($transaccion) {
-          $transaccion->cuenta->increment('monto', $transaccion->monto);
-          $transaccion->delete();
-        });
+        Transaccion::where('origen_id', $gasto->id)
+          ->where('origen_tipo', 'gasto')
+          ->where('tipo', 'inicio')
+          ->get()->each(function ($transaccion) {
+            $transaccion->cuenta->increment('monto', $transaccion->monto);
+            $transaccion->delete();
+          });
 
         $cuentasUsar = [];
         $primeraMoneda = '';
@@ -159,6 +159,42 @@ class GastoService
 
     return response()->json([
       'message' => 'Gasto actualizado con éxito.'
+    ], 200);
+  }
+
+  static function delete($id)
+  {
+    $user = JWTAuth::user();
+
+    $gasto = $user->gastos()->where('id', $id)->first();
+    if (!$gasto) return response()->json(['message' => 'El gasto no existe.'], 404);
+
+    try {
+      DB::transaction(function () use ($gasto) {
+        Transaccion::where('origen_id', $gasto->id)
+          ->where('origen_tipo', 'gasto')
+          ->where('tipo', 'inicio')
+          ->get()->each(function ($transaccion) {
+            $transaccion->cuenta->increment('monto', $transaccion->monto);
+            $transaccion->delete();
+          });
+
+        // Eliminar imagenes
+        ArchivosGenerales::where('tabla_nombre', 'gastos')
+          ->where('tabla_element_id', $gasto->id)->get()->each(function ($archivo) {
+            UtilFile::eliminar($archivo->archivo_path);
+            $archivo->delete();
+          });
+
+        // Eliminar gasto
+        $gasto->delete();
+      });
+    } catch (\Exception $e) {
+      return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 400);
+    }
+
+    return response()->json([
+      'message' => 'Gasto eliminado con éxito.'
     ], 200);
   }
 

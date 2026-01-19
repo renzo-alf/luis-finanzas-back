@@ -42,8 +42,16 @@ class GastoController extends Controller
     /**
      * Admin
      */
-    public function getAll(Request $request)
+    public function delete($id)
+    {
+        return GastoService::delete($id); 
+    }
+
+    /**
+     * Admin
+     */
+    public function getAll()
     {
         return GastoService::getAll(); 
-    }
+    }   
 }
