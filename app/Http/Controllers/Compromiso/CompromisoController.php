@@ -42,6 +42,14 @@ class CompromisoController extends Controller
     /**
      * Admin
      */
+    public function delete($id)
+    {
+        return CompromisoService::delete($id); 
+    }
+
+    /**
+     * Admin
+     */
     public function changeState($id)
     {
         return CompromisoService::changeState($id); 

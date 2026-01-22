@@ -43,7 +43,15 @@ class IngresoController extends Controller
     /**
      * Admin
      */
-    public function getAll(Request $request)
+    public function delete($id)
+    {
+        return IngresoService::delete($id); 
+    }
+
+    /**
+     * Admin
+     */
+    public function getAll()
     {
         return IngresoService::getAll(); 
     }

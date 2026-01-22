@@ -81,6 +81,47 @@ class AhorroService
     ], 200);
   }
 
+
+  static function delete($id)
+  {
+    $user = JWTAuth::user();
+
+    $ahorro = $user->ahorros->where('id', $id)->first();
+    if (!$ahorro) return response()->json(['message' => 'El ahorro no existe.'], 404);
+    if ($ahorro->estado != 'en_curso') return response(['message' => 'El ahorro ya no se puede editar por que esta ' . $ahorro->estado . '.'], 409);
+
+    $pathsImgsDelete = [];
+
+    try {
+      DB::transaction(function () use ($ahorro, &$pathsImgsDelete) {
+        // Obtenemos los movimientos
+        Transaccion::where('origen_id', $ahorro->id)
+          ->where('origen_tipo', 'ahorro')
+          ->where('tipo', 'deposito')
+          ->get()
+          ->each(function ($movimiento) use (&$pathsImgsDelete) {
+            if ($movimiento->flujo == "entrada") $movimiento->cuenta->decrement('monto', $movimiento->monto);
+            else $movimiento->cuenta->increment('monto', $movimiento->monto);
+
+            $pathsImgsDelete = array_merge($pathsImgsDelete, $movimiento->archivos()->pluck('archivo_path')->toArray());
+            $movimiento->delete();
+          });
+
+        // Eliminar compromiso
+        $ahorro->delete();
+      });
+
+      // Eliminar todas las rutas de imagenes
+      UtilFile::eliminarMultiples($pathsImgsDelete);
+    } catch (\Exception $e) {
+      return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 400);
+    }
+
+    return response()->json([
+      'message' => 'Ahorro eliminado con éxito.'
+    ], 200);
+  }
+
   static function changeState($id)
   {
     $user = JWTAuth::user();

@@ -170,6 +170,65 @@ class DesembolsoService
     ], 200);
   }
 
+  static function delete($id)
+  {
+    $user = JWTAuth::user();
+
+    $desembolso = $user->desembolsos()->where('id', $id)->first();
+    if (!$desembolso) return response()->json(['message' => 'El desembolso no existe.'], 404);
+    if ($desembolso->estado != 'en_curso') return response(['message' => 'El desembolso no se puede eliminar por que esta ' . $desembolso->estado . '.'], 409);
+
+    $pathsImgsDelete = [];
+
+    try {
+      DB::transaction(function () use ($desembolso, &$pathsImgsDelete) {
+        Transaccion::where('origen_id', $desembolso->id)
+          ->where('origen_tipo', $desembolso->tipo == 'prestamo' ? 'prestamo' : 'inversion')
+          ->where('tipo', 'inicio')
+          ->get()
+          ->each(function ($transaccion) {
+            $transaccion->cuenta->increment('monto', $transaccion->monto);
+            $transaccion->delete();
+          });
+
+        // Rutas de imagenes
+        $pathsImgsDelete = ArchivosGenerales::where('tabla_nombre', 'desembolsos')
+          ->where('tabla_element_id', $desembolso->id)
+          ->pluck('archivo_path')
+          ->toArray();
+
+        // Eliminamos las imagenes de la bd
+        ArchivosGenerales::where('tabla_nombre', 'desembolsos')
+          ->where('tabla_element_id', $desembolso->id)
+          ->delete();
+        
+        // Obtenemos los pagos
+        Transaccion::where('origen_id', $desembolso->id)
+          ->where('origen_tipo', $desembolso->tipo == 'prestamo' ? 'prestamo' : 'inversion')
+          ->where('tipo', 'deposito')
+          ->where('flujo', 'entrada')
+          ->get()
+          ->each(function($pago) use (&$pathsImgsDelete) {
+            $pago->cuenta->decrement('monto', $pago->monto);
+            $pathsImgsDelete = array_merge($pathsImgsDelete, $pago->archivos()->pluck('archivo_path')->toArray());
+            $pago->delete();
+          });
+
+        // Eliminar gasto
+        $desembolso->delete();
+      });
+
+      // Eliminar todas las rutas de imagenes
+      UtilFile::eliminarMultiples($pathsImgsDelete);
+    } catch (\Exception $e) {
+      return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 400);
+    }
+
+    return response()->json([
+      'message' => ($desembolso->tipo == "prestamo" ? "Prestamo" : "Inversión") . ' eliminado con éxito.'
+    ], 200);
+  }
+
   static function changeState($id)
   {
     $user = JWTAuth::user();
@@ -348,7 +407,7 @@ class DesembolsoService
     if (!$desembolso) return response()->json(['message' => 'El desembolso no existe.'], 404);
     if ($desembolso->estado != 'en_curso') return response(['message' => 'No se puede registrar el pago por que el desembolso esta ' . $desembolso->estado . '.'], 409);
 
-    $cuenta = $user->cuentas()->where('id', $dto["cuenta_id"])->first();
+    $cuenta = $user->cuentas->where('id', $dto["cuenta_id"])->first();
 
     if (!$cuenta) return response()->json(['message' => 'La cuenta no existe.'], 404);
     if ($cuenta->activo == 0) return response()->json(['message' => 'La cuenta esta desactivada.'], 409);
@@ -406,7 +465,7 @@ class DesembolsoService
       DB::transaction(function () use ($dto, $user, $transaccion, $desembolso) {
         // Descontamos el monto del pago a la cuenta relacionada
         $transaccion->cuenta->decrement('monto', $transaccion->monto);
-        
+
         // Buscamos la nueva cuenta
         $cuentaNueva = $user->cuentas->where('id', $dto["cuenta_id"])->first();
         if (!$cuentaNueva) throw new \Exception('La cuenta no existe.', 404);

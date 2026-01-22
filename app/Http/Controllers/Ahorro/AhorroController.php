@@ -42,6 +42,14 @@ class AhorroController extends Controller
     /**
      * Admin
      */
+    public function delete($id)
+    {
+        return AhorroService::delete($id); 
+    }
+
+    /**
+     * Admin
+     */
     public function changeState($id)
     {
         return AhorroService::changeState($id); 

@@ -158,6 +158,42 @@ class IngresoService
     ], 200);
   }
 
+  static function delete($id)
+  {
+    $user = JWTAuth::user();
+
+    $ingreso = $user->ingresos()->where('id', $id)->first();
+    if (!$ingreso) return response()->json(['message' => 'El ingreso no existe.'], 404);
+
+    try {
+      DB::transaction(function () use ($ingreso) {
+        Transaccion::where('origen_id', $ingreso->id)
+          ->where('origen_tipo', 'ingreso')
+          ->where('tipo', 'inicio')
+          ->get()->each(function ($transaccion) {
+            $transaccion->cuenta->decrement('monto', $transaccion->monto);
+            $transaccion->delete();
+          });
+
+        // Eliminar imagenes
+        ArchivosGenerales::where('tabla_nombre', 'ingresos')
+          ->where('tabla_element_id', $ingreso->id)->get()->each(function ($archivo) {
+            UtilFile::eliminar($archivo->archivo_path);
+            $archivo->delete();
+          });
+
+        // Eliminar ingreso
+        $ingreso->delete();
+      });
+    } catch (\Exception $e) {
+      return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 400);
+    }
+
+    return response()->json([
+      'message' => 'Ingreso eliminado con éxito.'
+    ], 200);
+  }
+
   static function getAll()
   {
     $user = JWTAuth::user();

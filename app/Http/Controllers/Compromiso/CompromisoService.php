@@ -6,7 +6,6 @@ use App\Models\ArchivosGenerales;
 use App\Models\Transaccion;
 use App\Utils\DecimalUtil;
 use App\Utils\UtilFile;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
@@ -15,7 +14,7 @@ class CompromisoService
   static function create($dto)
   {
     if (!DecimalUtil::iguales(DecimalUtil::sumarLista(array_column($dto["cuentas"], 'monto')), $dto["monto"])) {
-      return response()->json(['message' => 'El monto ' . ($dto["tipo"] == 'prestamo' ? 'del prestamo' : 'de la inversión') . ' no coincide con el monto total de las cuentas.'], 409);
+      return response()->json(['message' => 'El monto del compromiso no coincide con el monto total de las cuentas.'], 409);
     }
 
     $user = JWTAuth::user();
@@ -161,6 +160,65 @@ class CompromisoService
 
     return response()->json([
       'message' => 'Compromiso actualizado con éxito.'
+    ], 200);
+  }
+
+  static function delete($id)
+  {
+    $user = JWTAuth::user();
+
+    $compromiso = $user->compromisos()->where('id', $id)->first();
+    if (!$compromiso) return response()->json(['message' => 'El compromiso no existe.'], 404);
+    if ($compromiso->estado != 'en_curso') return response(['message' => 'El compromiso no se puede eliminar por que esta ' . $compromiso->estado . '.'], 409);
+
+    $pathsImgsDelete = [];
+
+    try {
+      DB::transaction(function () use ($compromiso, &$pathsImgsDelete) {
+        Transaccion::where('origen_id', $compromiso->id)
+          ->where('origen_tipo', 'compromiso')
+          ->where('tipo', 'inicio')
+          ->get()
+          ->each(function ($transaccion) {
+            $transaccion->cuenta->decrement('monto', $transaccion->monto);
+            $transaccion->delete();
+          });
+
+        // Rutas de imagenes
+        $pathsImgsDelete = ArchivosGenerales::where('tabla_nombre', 'compromisos')
+          ->where('tabla_element_id', $compromiso->id)
+          ->pluck('archivo_path')
+          ->toArray();
+
+        // Eliminamos las imagenes de la bd
+        ArchivosGenerales::where('tabla_nombre', 'compromisos')
+          ->where('tabla_element_id', $compromiso->id)
+          ->delete();
+
+        // Obtenemos los pagos
+        Transaccion::where('origen_id', $compromiso->id)
+          ->where('origen_tipo', 'compromiso')
+          ->where('tipo', 'deposito')
+          ->where('flujo', 'salida')
+          ->get()
+          ->each(function ($pago) use (&$pathsImgsDelete) {
+            $pago->cuenta->increment('monto', $pago->monto);
+            $pathsImgsDelete = array_merge($pathsImgsDelete, $pago->archivos()->pluck('archivo_path')->toArray());
+            $pago->delete();
+          });
+
+        // Eliminar compromiso
+        $compromiso->delete();
+      });
+
+      // Eliminar todas las rutas de imagenes
+      UtilFile::eliminarMultiples($pathsImgsDelete);
+    } catch (\Exception $e) {
+      return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 400);
+    }
+
+    return response()->json([
+      'message' => 'Compromiso eliminado con éxito.'
     ], 200);
   }
 
@@ -395,7 +453,7 @@ class CompromisoService
       DB::transaction(function () use ($dto, $user, $transaccion, $compromiso) {
         // Incrementamos el monto del cumplido a la cuenta relacionada
         $transaccion->cuenta->increment('monto', $transaccion->monto);
-        
+
         // Buscamos la nueva cuenta
         $cuentaNueva = $user->cuentas->where('id', $dto["cuenta_id"])->first();
         if (!$cuentaNueva) throw new \Exception('La cuenta no existe.', 404);

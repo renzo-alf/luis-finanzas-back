@@ -42,6 +42,14 @@ class DesembolsoController extends Controller
     /**
      * Admin
      */
+    public function delete($id)
+    {
+        return DesembolsoService::delete($id); 
+    }
+
+    /**
+     * Admin
+     */
     public function changeState($id)
     {
         return DesembolsoService::changeState($id); 

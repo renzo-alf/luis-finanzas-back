@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Utils;
 
 use Illuminate\Support\Facades\Storage;
@@ -21,7 +22,7 @@ class UtilFile
   }
 
   /*
-   * Función para eliminar archivo en storage/public/ingresos
+   * Función para eliminar archivo en storage/public
    */
   public static function eliminar($path)
   {
@@ -37,5 +38,18 @@ class UtilFile
     }
 
     return false;
+  }
+
+  /**
+   * Función para eliminar una lista de archivos
+   */
+  public static function eliminarMultiples(array $paths)
+  {
+    $relativePaths = array_map(
+      fn($p) => str_replace('storage/', '', $p),
+      $paths
+    );
+
+    return Storage::disk('public')->delete($relativePaths);
   }
 }

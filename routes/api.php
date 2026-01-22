@@ -57,6 +57,7 @@ Route::middleware([IsUserAuth::class])->group(function () {
         // Ingresos
         Route::post('/ingresos', [IngresoController::class, 'create']);
         Route::post('/ingresos/{id}', [IngresoController::class, 'update']);
+        Route::delete('/ingresos/{id}', [IngresoController::class, 'delete']);
         Route::get('/ingresos', [IngresoController::class, 'getAll']);
 
         // Gastos
@@ -69,6 +70,7 @@ Route::middleware([IsUserAuth::class])->group(function () {
         Route::post('/desembolsos', [DesembolsoController::class, 'create']);
         Route::post('/desembolsos/pagos', [DesembolsoController::class, 'createPago']); // Pagos
         Route::post('/desembolsos/{id}', [DesembolsoController::class, 'update']);
+        Route::delete('/desembolsos/{id}', [DesembolsoController::class, 'delete']);
         Route::put('/desembolsos/{id}/change-state', [DesembolsoController::class, 'changeState']);
         Route::get('/desembolsos', [DesembolsoController::class, 'getAll']);
         Route::get('/desembolsos/{id}', [DesembolsoController::class, 'getById']);
@@ -81,6 +83,7 @@ Route::middleware([IsUserAuth::class])->group(function () {
         Route::post('/compromisos', [CompromisoController::class, 'create']);
         Route::post('/compromisos/cumplidos', [CompromisoController::class, 'createCumplido']); // Cumplidos
         Route::post('/compromisos/{id}', [CompromisoController::class, 'update']);
+        Route::delete('/compromisos/{id}', [CompromisoController::class, 'delete']);
         Route::put('/compromisos/{id}/change-state', [CompromisoController::class, 'changeState']);
         Route::get('/compromisos', [CompromisoController::class, 'getAll']);
         Route::get('/compromisos/{id}', [CompromisoController::class, 'getById']);
@@ -93,6 +96,7 @@ Route::middleware([IsUserAuth::class])->group(function () {
         Route::post('/ahorros', [AhorroController::class, 'create']);
         Route::post('/ahorros/movimientos', [AhorroController::class, 'createMovimiento']); // Movimientos
         Route::put('/ahorros/{id}', [AhorroController::class, 'update']);
+        Route::delete('/ahorros/{id}', [AhorroController::class, 'delete']);
         Route::put('/ahorros/{id}/change-state', [AhorroController::class, 'changeState']);
         Route::get('/ahorros', [AhorroController::class, 'getAll']);
         Route::get('/ahorros/{id}', [AhorroController::class, 'getById']);
